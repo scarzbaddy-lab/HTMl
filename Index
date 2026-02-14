@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>HTML Viewer</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+    .wrap { display: grid; grid-template-columns: 1fr 1fr; height: 100vh; }
+    .pane { display: flex; flex-direction: column; min-width: 0; }
+    header { padding: 10px 12px; border-bottom: 1px solid rgba(127,127,127,.35); display: flex; gap: 8px; align-items: center; }
+    header b { font-size: 14px; opacity: .9; }
+    button, select {
+      font: inherit; padding: 8px 10px; border-radius: 10px;
+      border: 1px solid rgba(127,127,127,.35); background: transparent; cursor: pointer;
+    }
+    textarea {
+      width: 100%; height: 100%; padding: 12px; border: 0; outline: none;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 13px; line-height: 1.4; resize: none;
+    }
+    iframe { width: 100%; height: 100%; border: 0; background: white; }
+    .hint { font-size: 12px; opacity: .7; margin-left: auto; }
+    @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="pane">
+      <header>
+        <b>HTML Input</b>
+        <button id="renderBtn">Render</button>
+        <button id="autoBtn" aria-pressed="true">Auto: On</button>
+        <button id="clearBtn">Clear</button>
+        <span class="hint">Tip: Ctrl or Cmd + Enter to render</span>
+      </header>
+      <textarea id="src" spellcheck="false"></textarea>
+    </section>
+
+    <section class="pane">
+      <header>
+        <b>Preview</b>
+        <select id="mode">
+          <option value="srcdoc">Safe preview (srcdoc)</option>
+          <option value="blob">Blob preview (better for some scripts)</option>
+        </select>
+        <button id="openBtn">Open in new tab</button>
+      </header>
+      <iframe id="frame" sandbox="allow-forms allow-modals allow-popups allow-same-origin allow-scripts"></iframe>
+    </section>
+  </div>
+
+  <script>
+    const src = document.getElementById('src');
+    const frame = document.getElementById('frame');
+    const renderBtn = document.getElementById('renderBtn');
+    const autoBtn = document.getElementById('autoBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const openBtn = document.getElementById('openBtn');
+    const mode = document.getElementById('mode');
+
+    let auto = true;
+    let lastBlobUrl = null;
+
+    const defaultHTML = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Preview</title>
+  <style>
+    body { font-family: system-ui; padding: 24px; }
+    .card { padding: 16px; border: 1px solid #ccc; border-radius: 12px; max-width: 640px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>HTML Viewer</h1>
+    <p>Paste your HTML on the left. It renders on the right.</p>
+  </div>
+</body>
+</html>`;
+
+    src.value = defaultHTML;
+
+    function render() {
+      const html = src.value || '';
+      if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl), (lastBlobUrl = null);
+
+      if (mode.value === 'srcdoc') {
+        frame.removeAttribute('src');
+        frame.srcdoc = html;
+      } else {
+        const blob = new Blob([html], { type: 'text/html' });
+        lastBlobUrl = URL.createObjectURL(blob);
+        frame.removeAttribute('srcdoc');
+        frame.src = lastBlobUrl;
+      }
+    }
+
+    renderBtn.addEventListener('click', render);
+
+    autoBtn.addEventListener('click', () => {
+      auto = !auto;
+      autoBtn.textContent = `Auto: ${auto ? 'On' : 'Off'}`;
+      autoBtn.setAttribute('aria-pressed', String(auto));
+    });
+
+    clearBtn.addEventListener('click', () => {
+      src.value = '';
+      render();
+    });
+
+    src.addEventListener('input', () => { if (auto) render(); });
+
+    src.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        render();
+      }
+    });
+
+    openBtn.addEventListener('click', () => {
+      render();
+      const html = src.value || '';
+      const blob = new Blob([html], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank', 'noopener,noreferrer');
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    });
+
+    render();
+  </script>
+</body>
+</html>
